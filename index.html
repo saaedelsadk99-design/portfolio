@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2c8571">
+<meta name="color-scheme" content="light dark">
+<script>try{var __t=localStorage.getItem("es-theme");if(__t==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="English Sessions">
+<title>English Sessions</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* Layout idea: three screens. Home = one card per group. Group = summary + one wide, simple card per student (name, progress, three buttons). Student = a full page with spaced sections for everything else. */
+:root {
+  color-scheme: light;
+  --bg: #f4f9f6;
+  --surface: #ffffff;
+  --ink: #2c3e3a;
+  --muted: #66807a;
+  --line: #dcebe5;
+  --accent: #2c8571;
+  --accent-ink: #ffffff;
+  --accent-soft: #e0f3ec;
+  --seg-s: #bfe9db;
+  --seg-s-ink: #17604f;
+  --good: #3b8a5c;
+  --good-bg: #e5f5ea;
+  --warn: #a0691f;
+  --warn-bg: #fdf0dc;
+  --bad: #b9544b;
+  --bad-bg: #fde9e6;
+  --bar: #ffffff;
+  --bar-ink: #2c3e3a;
+  --font-display: "Cairo", "Tajawal", system-ui, sans-serif;
+  --font-body: "Tajawal", "Cairo", system-ui, sans-serif;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121a18; --surface: #1b2724; --ink: #e3efeb; --muted: #93aaa4; --line: #2b3b37;
+  --accent: #6cc4ab; --accent-ink: #0e211c; --accent-soft: #1f3a33;
+  --seg-s: #2b5e4f; --seg-s-ink: #c8f2e5;
+  --good: #7cc79c; --good-bg: #1f3629; --warn: #e0b86a; --warn-bg: #3a3120; --bad: #ef9f97; --bad-bg: #3f2724;
+  --bar: #1b2724; --bar-ink: #e3efeb;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background-color: var(--bg);
+  /* faint English letters tiled behind everything */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cg fill='rgb(79,160,139)' fill-opacity='.10' font-family='Georgia,serif' font-weight='700'%3E%3Ctext x='18' y='62' font-size='40'%3EAa%3C/text%3E%3Ctext x='130' y='46' font-size='24' transform='rotate(-10 130 46)'%3EHello%3C/text%3E%3Ctext x='120' y='132' font-size='34'%3EBb%3C/text%3E%3Ctext x='20' y='150' font-size='22' transform='rotate(8 20 150)'%3EABC%3C/text%3E%3Ctext x='84' y='204' font-size='26'%3ECc%3C/text%3E%3Ctext x='168' y='200' font-size='20'%3EYes!%3C/text%3E%3C/g%3E%3C/svg%3E");
+  color: var(--ink); font-family: var(--font-body); font-size: 18px; line-height: 1.65; padding-bottom: 130px;
+}
+.card, .panel, .gcard, .stats, .hero, .notice { box-shadow: 0 1px 2px rgba(20, 30, 45, .06), 0 12px 30px rgba(20, 30, 45, .08); }
+h1, h2, h3, h4 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+html, body { overflow-x: clip; }
+.num { font-variant-numeric: tabular-nums; }
+
+.bar { background: linear-gradient(90deg, var(--accent-soft), var(--bar)); color: var(--bar-ink); padding: 0 16px; border-bottom: 1px solid var(--line); }
+.bar-in { max-width: 920px; margin: 0 auto; min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 0; }
+.bar h1 { font-size: 1.3rem; font-weight: 800; }
+.sync { font-size: .82rem; color: var(--muted); }
+
+.wrap { max-width: 920px; margin: 0 auto; padding: 32px 16px; display: flex; flex-direction: column; gap: 32px; }
+.page-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.page-head h2 { font-size: 1.6rem; font-weight: 800; overflow-wrap: anywhere; }
+.sub { margin: 0; color: var(--muted); }
+
+input[type=text], input[type=tel], input[type=number], input[type=date], input[type=search], select, textarea {
+  width: 100%; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); min-height: 54px;
+}
+textarea { min-height: 110px; resize: vertical; }
+.btn { min-height: 54px; padding: 8px 22px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 700; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.soft { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.btn.danger { color: var(--bad); }
+.btn.small { min-height: 46px; padding: 6px 18px; font-size: .95rem; font-weight: 500; }
+.btn.big { min-height: 60px; font-size: 1.1rem; }
+.btn[disabled] { opacity: .45; cursor: default; }
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; text-align: center; }
+a.btn.primary { color: var(--accent-ink); }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 28px; display: flex; flex-direction: column; gap: 20px; }
+.panel h3 { font-size: 1.15rem; font-weight: 800; }
+.form { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field.full { grid-column: 1 / -1; }
+.field label { font-size: .92rem; color: var(--muted); }
+.check { display: flex; align-items: center; gap: 12px; grid-column: 1 / -1; }
+.check input { width: 24px; height: 24px; accent-color: var(--accent); }
+.row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.row .field { flex: 1 1 160px; }
+.hint { margin: 0; font-size: .92rem; color: var(--muted); }
+summary { cursor: pointer; font-weight: 700; color: var(--accent); }
+
+/* home */
+.glist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 24px; padding: 0; margin: 0; list-style: none; }
+.gcard { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 28px; display: flex; flex-direction: column; gap: 24px; border-top: 5px solid var(--accent); }
+.gcard.due { border-top-color: var(--bad); }
+.gtop { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.gtop h3 { font-size: 1.35rem; font-weight: 800; overflow-wrap: anywhere; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { font-size: .88rem; padding: 2px 14px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.gstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.gstats div { display: flex; flex-direction: column; min-width: 0; }
+.gstats b { font-family: var(--font-display); font-size: 1.6rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.gstats span { font-size: .85rem; color: var(--muted); }
+.gstats .alert b { color: var(--bad); }
+.hero { background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 100%); border: 1px solid var(--line); border-radius: 22px; padding: 28px; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+.hero-text { flex: 1 1 260px; display: flex; flex-direction: column; gap: 14px; }
+.hero h2 { font-size: 2rem; font-weight: 800; color: var(--accent); direction: ltr; text-align: start; }
+.hero svg { width: min(100%, 260px); height: auto; flex: 0 0 auto; margin-inline: auto; }
+.words { display: flex; gap: 8px; flex-wrap: wrap; direction: ltr; }
+.words span { font-size: .85rem; font-weight: 700; padding: 2px 12px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.words.big span { font-size: .95rem; padding: 4px 16px; background: var(--surface); border: 1px solid var(--line); }
+
+/* group */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
+.stat { padding: 20px 24px; display: flex; flex-direction: column; min-width: 0; }
+.stat + .stat { border-inline-start: 1px solid var(--line); }
+.stat b { font-family: var(--font-display); font-size: 1.8rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.stat span { font-size: .9rem; color: var(--muted); }
+.stat.alert b { color: var(--bad); }
+.toolbar { display: flex; flex-direction: column; gap: 20px; }
+.tabs { display: flex; gap: 10px; flex-wrap: wrap; }
+.tab { min-height: 48px; padding: 4px 20px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 500; }
+.tab[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.tools { display: flex; gap: 12px; flex-wrap: wrap; }
+.tools .search { flex: 1 1 220px; }
+.notice { background: var(--good-bg); border: 1px solid var(--good); border-radius: 18px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; }
+.notice .row { align-items: center; }
+
+/* student cards (list) and student page */
+.list { display: grid; grid-template-columns: 1fr; gap: 28px; padding: 0; margin: 0; list-style: none; }
+#sbody { display: flex; flex-direction: column; gap: 28px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 28px; display: flex; flex-direction: column; gap: 24px; border-top: 5px solid var(--good); min-width: 0; }
+.card.warn { border-top-color: var(--warn); }
+.card.bad { border-top-color: var(--bad); }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.head h3 { font-size: 1.35rem; font-weight: 800; overflow-wrap: anywhere; }
+.phone { color: var(--muted); font-size: .92rem; direction: ltr; text-align: right; }
+.pill { font-size: .88rem; font-weight: 700; padding: 2px 14px; border-radius: 99px; white-space: nowrap; background: var(--good-bg); color: var(--good); }
+.warn .pill { background: var(--warn-bg); color: var(--warn); }
+.bad .pill { background: var(--bad-bg); color: var(--bad); }
+.segs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.seg { height: 42px; border-radius: 10px; background: var(--line); color: var(--muted); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1rem; border: 2px solid transparent; }
+.seg.s { background: var(--seg-s); color: var(--seg-s-ink); }
+.seg.a { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
+.key { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: .85rem; color: var(--muted); }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.key .k { width: 14px; height: 14px; border-radius: 4px; background: var(--line); border: 2px solid transparent; display: inline-block; }
+.key .k.s { background: var(--seg-s); }
+.key .k.a { background: var(--bad-bg); border-color: var(--bad); }
+.legend { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: .95rem; color: var(--muted); }
+.legend b { color: var(--ink); }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.actions .btn { min-height: 60px; font-size: 1.05rem; }
+.actions .pay { grid-column: 1 / -1; }
+.log { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; font-size: .98rem; max-height: 320px; overflow-y: auto; }
+.log li { display: flex; justify-content: space-between; gap: 8px; padding: 12px 0; border-bottom: 1px dashed var(--line); }
+.log .p { color: var(--good); font-weight: 700; }
+.log .a { color: var(--bad); font-weight: 700; }
+.empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 56px 16px; background: var(--surface); border: 1px dashed var(--line); border-radius: 18px; }
+.undobar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(20, 30, 45, .06), 0 12px 30px rgba(20, 30, 45, .08); }
+.monthnav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.monthnav b { font-family: var(--font-display); font-size: 1.1rem; font-weight: 800; }
+.dock { position: fixed; inset-inline: 0; bottom: 0; z-index: 8; background: var(--surface); border-top: 1px solid var(--line); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 28px rgba(20, 30, 45, .10); }
+.dock-in { max-width: 920px; margin: 0 auto; display: flex; gap: 10px; }
+.dock .btn { flex: 1 1 0; min-height: 56px; padding-inline: 10px; }
+.dock .btn.primary { flex: 2 1 0; }
+.toast { position: fixed; inset-inline: 16px; bottom: 100px; max-width: 440px; margin: 0 auto; background: var(--ink); color: var(--bg); padding: 14px 18px; border-radius: 12px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
+.toast.show { opacity: 1; }
+@media (max-width: 560px) {
+  .form { grid-template-columns: 1fr; }
+  .gcard, .card, .panel { padding: 22px; }
+  .stat { padding: 14px 14px; }
+  .gstats { grid-template-columns: repeat(2, 1fr); }
+  .stat b, .gstats b { font-size: 1.35rem; }
+  .hero { padding: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="bar"><div class="bar-in"><h1 id="appTitle">English Classes</h1><span class="sync"><b id="todayLbl"></b> · <span id="sync">بيتحمّل…</span></span><button class="btn small" id="themeBtn" aria-pressed="false">الوضع الليلي</button></div></div>
+
+<!-- Home: all groups -->
+<main class="wrap" id="home">
+  <section class="hero" aria-label="English Classes">
+    <div class="hero-text">
+      <h2 lang="en">English Classes</h2>
+      <p class="sub">متابعة حضور ودفع تلاميذ الإنجليزي، مجموعة بمجموعة.</p>
+      <div class="words big" lang="en" aria-hidden="true"><span>Grammar</span><span>Vocabulary</span><span>Speaking</span><span>Listening</span><span>Writing</span></div>
+    </div>
+    <svg viewBox="0 0 300 180" role="img" aria-label="كتاب إنجليزي وفقاعات كلام">
+      <g transform="translate(0,18)">
+        <path d="M40 70 Q95 55 150 75 L150 150 Q95 130 40 145 Z" fill="var(--surface)" stroke="var(--accent)" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M260 70 Q205 55 150 75 L150 150 Q205 130 260 145 Z" fill="var(--surface)" stroke="var(--accent)" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M60 90 Q95 82 130 94 M60 106 Q95 98 130 110 M60 122 Q95 114 130 126" stroke="var(--line)" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <text x="205" y="112" font-size="38" font-weight="800" text-anchor="middle" fill="var(--accent)" font-family="Cairo, sans-serif">Aa</text>
+      </g>
+      <rect x="40" y="6" width="116" height="46" rx="14" fill="var(--accent)"/>
+      <polygon points="64,52 64,68 84,52" fill="var(--accent)"/>
+      <text x="98" y="37" font-size="21" font-weight="800" text-anchor="middle" fill="var(--accent-ink)" font-family="Cairo, sans-serif">Hello!</text>
+      <rect x="180" y="26" width="92" height="40" rx="12" fill="var(--warn-bg)" stroke="var(--warn)" stroke-width="2"/>
+      <polygon points="248,66 248,80 236,66" fill="var(--warn-bg)" stroke="var(--warn)" stroke-width="2"/>
+      <rect x="236" y="64" width="12" height="4" fill="var(--warn-bg)"/>
+      <text x="226" y="53" font-size="20" font-weight="800" text-anchor="middle" fill="var(--warn)" font-family="Cairo, sans-serif">ABC</text>
+    </svg>
+  </section>
+
+  <div class="page-head">
+    <div><h2>مجموعاتي</h2><p class="sub" id="homeSub"></p></div>
+  </div>
+
+  <section class="panel" id="newGrpPanel" hidden>
+    <h3>مجموعة جديدة</h3>
+    <form class="form" id="newGrpForm" autocomplete="off">
+      <div class="field full"><label for="ngName">اسم المجموعة (السنة والمجموعة)</label><input type="text" id="ngName" placeholder="مثال: تانية ثانوي · مجموعة السبت" required></div>
+      <div class="field full"><label for="ngSub">المادة</label><input type="text" id="ngSub" value="الإنجليزي" placeholder="مثال: الإنجليزي"></div>
+      <div class="field"><label for="ngPrice">سعر الشهر</label><input type="number" id="ngPrice" min="0" inputmode="numeric" value="200"></div>
+      <div class="field"><label for="ngPer">عدد حصص الشهر</label><input type="number" id="ngPer" min="1" max="31" inputmode="numeric" value="8"></div>
+      <button class="btn primary" style="grid-column:1/-1" type="submit">إضافة المجموعة</button>
+    </form>
+  </section>
+
+  <div class="field"><label for="gq" class="sr">بحث في المجموعات</label><input type="search" id="gq" placeholder="دوّر على مجموعة أو مادة أو اسم تلميذ"></div>
+
+  <div class="monthnav">
+    <button class="btn small" id="mPrev">الشهر اللي قبله</button>
+    <b id="mLabel"></b>
+    <button class="btn small" id="mNext">الشهر اللي بعده</button>
+  </div>
+
+  <ul class="glist" id="glist"></ul>
+
+  <details class="panel">
+    <summary>إعدادات عامة ونسخة احتياطية</summary>
+    <div class="form" style="margin-top:20px">
+      <div class="field"><label for="sCur">العملة</label><input type="text" id="sCur"></div>
+      <div class="field"><label for="sCode">كود الدولة للواتساب</label><input type="tel" id="sCode" inputmode="numeric" placeholder="20"></div>
+      <div class="field full">
+        <label>نسخة احتياطية</label>
+        <p class="hint" id="bkHint"></p>
+        <div class="row"><button class="btn small" id="bkCopy">نسخ النسخة الاحتياطية</button></div>
+      </div>
+      <div class="field full">
+        <label for="bkText">استرجاع من نسخة احتياطية (الصق النص هنا)</label>
+        <textarea id="bkText" dir="ltr" placeholder="الصق النسخة الاحتياطية"></textarea>
+        <div class="row"><button class="btn small danger" id="bkRestore">استرجاع</button></div>
+      </div>
+      <div class="field full">
+        <label>تثبيته على الموبايل</label>
+        <p class="hint">افتح الصفحة من متصفح الموبايل، واختار من قايمة المتصفح «إضافة إلى الشاشة الرئيسية». هتلاقي أيقونة تفتح الصفحة على طول.</p>
+      </div>
+    </div>
+  </details>
+</main>
+
+<!-- One group -->
+<main class="wrap" id="gview" hidden>
+  <div>
+    <div class="words" lang="en" aria-hidden="true" style="margin-bottom:12px"><span>English</span><span>Grammar</span><span>Vocabulary</span><span>Speaking</span></div>
+    <h2 id="gTitle" style="font-size:1.7rem;font-weight:800;overflow-wrap:anywhere"></h2>
+    <p class="sub" id="gSub"></p>
+  </div>
+
+  <section class="stats" aria-label="بيانات المجموعة">
+    <div class="stat"><b class="num" id="sCount">0</b><span>تلاميذ</span></div>
+    <div class="stat"><b class="num" id="sPrice">0</b><span>سعر الشهر</span></div>
+    <div class="stat"><b class="num" id="sPer">0</b><span>حصص في الشهر</span></div>
+  </section>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <section class="toolbar" aria-label="التلاميذ">
+    <div class="tabs" id="tabs">
+      <button class="tab" data-f="all" aria-pressed="true">الكل <span class="num" id="tAll">0</span></button>
+      <button class="tab" data-f="due" aria-pressed="false">لازم يدفعوا <span class="num" id="tDue">0</span></button>
+      <button class="tab" data-f="soon" aria-pressed="false">قرّب يخلص <span class="num" id="tSoon">0</span></button>
+    </div>
+    <div class="tools">
+      <div class="search" id="searchBox"><label for="q" class="sr">بحث</label><input type="search" id="q" placeholder="دوّر على اسم"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="addPanel" hidden>
+    <h3>إضافة تلميذ</h3>
+    <form class="form" id="addForm" autocomplete="off">
+      <div class="field full"><label for="aName">الاسم</label><input type="text" id="aName" required></div>
+      <div class="field"><label for="aPhone">رقم ولي الأمر (اختياري)</label><input type="tel" id="aPhone" inputmode="tel"></div>
+      <div class="field"><label for="aPrice">سعر الشهر</label><input type="number" id="aPrice" min="0" inputmode="numeric"></div>
+      <label class="check"><input type="checkbox" id="aPaid" checked> دفع الشهر الأول (يبدأ بـ <span class="num" id="aPaidN">8</span> حصص)</label>
+      <button class="btn primary" style="grid-column:1/-1" type="submit">إضافة</button>
+    </form>
+  </section>
+
+  <ul class="list" id="list"></ul>
+
+  <details class="panel" id="gSet">
+    <summary>إعدادات المجموعة</summary>
+    <div class="form" style="margin-top:20px">
+      <div class="field full"><label for="gsName">اسم المجموعة</label><input type="text" id="gsName"></div>
+      <div class="field full"><label for="gsSub">المادة</label><input type="text" id="gsSub"></div>
+      <div class="field"><label for="gsPrice">سعر الشهر</label><input type="number" id="gsPrice" min="0" inputmode="numeric"></div>
+      <div class="field"><label for="gsPer">عدد حصص الشهر</label><input type="number" id="gsPer" min="1" max="31" inputmode="numeric"></div>
+      <p class="hint" style="grid-column:1/-1">تغيير السعر أو عدد الحصص بيأثر على التلاميذ الجداد والدفعات الجاية. اللي اتسجل قبل كده مبيتغيرش.</p>
+      <button class="btn danger" style="grid-column:1/-1" id="gsDel">مسح المجموعة</button>
+    </div>
+  </details>
+</main>
+
+<!-- One student -->
+<main class="wrap" id="sview" hidden>
+  <div id="sbody"></div>
+</main>
+<nav class="dock" id="dock" aria-label="أزرار سريعة"><div class="dock-in" id="dockIn"></div></nav>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  var KEY = "prog-sessions-v1";
+  var state = { students: [], groups: [], cur: "جنيه", code: "20", theme: "light", updated: 0 };
+  var monthOff = 0;
+  var view = null, sel = null, notice = null, filter = "all", q = "", gq = "", confirmDel = null, confirmGrpDel = false, confirmRestore = false;
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  /* all dates follow Egypt time, whatever the phone's own time zone is */
+  var TZ = "Africa/Cairo";
+  function cairoParts(d) { return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d); }
+  function cairoToday() { return cairoParts(new Date()); }
+  function todayText() {
+    try { return new Date().toLocaleDateString("ar-EG-u-nu-latn", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric" }); } catch (e) { return cairoToday(); }
+  }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function $(id) { return document.getElementById(id); }
+  function fmtDate(iso) {
+    try { return new Date(iso).toLocaleDateString("ar-EG-u-nu-latn", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }); } catch (e) { return String(iso).slice(0, 10); }
+  }
+  function toast(msg) { var t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("show"); }, 2400); }
+  function copyText(text, okMsg) {
+    try { navigator.clipboard.writeText(text).then(function () { toast(okMsg || "اتنسخ"); }, function () { toast("النسخ مش شغال هنا"); }); } catch (e) { toast("النسخ مش شغال هنا"); }
+  }
+
+  /* ---------- storage ---------- */
+  // Every change is written to this phone at once, and (when the account store is available) to the account
+  // as one small document per student plus one "meta" document for groups and settings.
+  var dbCol = null, saveTimer = null, cloud = false, flushing = false, flushAgain = false, written = {};
+  function sanitize(d) {
+    if (!d || !Array.isArray(d.students)) return null;
+    var st = {
+      students: d.students, groups: Array.isArray(d.groups) ? d.groups : [],
+      cur: d.cur || "جنيه", code: String(d.code || "20").replace(/\D/g, "") || "20", theme: d.theme === "dark" ? "dark" : "light", updated: +d.updated || 0
+    };
+    st.groups.forEach(function (g) {
+      if (g.price == null) g.price = d.price != null ? +d.price : 200;
+      if (g.per == null) g.per = +d.per || 8;
+      if (g.absDed == null) g.absDed = !!d.absentDeducts;
+      if (!g.subject || (g.subject === "البرمجة" && g.name === "تانية بكالوريا 2027")) g.subject = "الإنجليزي";
+    });
+    st.students.forEach(function (s) { if (!Array.isArray(s.log)) s.log = []; if (typeof s.credits !== "number") s.credits = 0; });
+    return ensureGroups(st);
+  }
+  function ensureGroups(st) {
+    if (!st.groups.length) st.groups = [{ id: uid(), name: "المجموعة الأولى", subject: "الإنجليزي", price: 200, per: 8, absDed: false }];
+    var ids = {};
+    st.groups.forEach(function (g) { ids[g.id] = true; });
+    st.students.forEach(function (s) { if (!s.gid || !ids[s.gid]) s.gid = st.groups[0].id; });
+    return st;
+  }
+  function loadLocal() {
+    try { var raw = localStorage.getItem(KEY); if (raw) { var d = sanitize(JSON.parse(raw)); if (d) state = d; } } catch (e) {}
+    try { var t = localStorage.getItem("es-theme"); if (t === "dark" || t === "light") state.theme = t; } catch (e) {}
+  }
+  function docsOf(st) {
+    var out = {};
+    st.students.forEach(function (s) { out["s-" + s.id] = JSON.stringify(s); });
+    out.meta = JSON.stringify({ cur: st.cur, code: st.code, theme: st.theme, groups: st.groups, updated: st.updated });
+    return out;
+  }
+  function fromDocs(snap) {
+    var meta = null, students = [];
+    snap.docs.forEach(function (d) {
+      if (!d.exists) return;
+      if (d.id === "meta") meta = d.data();
+      else if (d.id.indexOf("s-") === 0) students.push(JSON.parse(JSON.stringify(d.data())));
+    });
+    if (!meta) return null;
+    return sanitize({ students: students, groups: JSON.parse(JSON.stringify(meta.groups || [])), cur: meta.cur, code: meta.code, theme: meta.theme, updated: meta.updated });
+  }
+  async function flush() {
+    if (!dbCol) return;
+    if (flushing) { flushAgain = true; return; }
+    flushing = true;
+    try {
+      do {
+        flushAgain = false;
+        var docs = docsOf(state), ids = Object.keys(docs).sort(function (a, b) { return a === "meta" ? 1 : b === "meta" ? -1 : 0; });
+        for (var i = 0; i < ids.length; i++) {
+          if (written[ids[i]] !== docs[ids[i]]) { await dbCol.doc(ids[i]).set(JSON.parse(docs[ids[i]])); written[ids[i]] = docs[ids[i]]; }
+        }
+        var gone = Object.keys(written).filter(function (k) { return !docs[k]; });
+        for (var j = 0; j < gone.length; j++) { await dbCol.doc(gone[j]).delete(); delete written[gone[j]]; }
+      } while (flushAgain);
+      setSync(true);
+    } catch (e) {
+      setSync(false);
+      setTimeout(flush, 8000);
+    }
+    flushing = false;
+  }
+  function save() {
+    state.updated = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    if (dbCol) {
+      $("sync").textContent = "بيتحفظ…";
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(flush, 500);
+    }
+  }
+  function setSync(c) {
+    cloud = c;
+    $("sync").textContent = c ? "محفوظ على حسابك" : "محفوظ على الجهاز ده بس";
+    $("bkHint").textContent = c
+      ? "كل حاجة بتتسجل لوحدها على حسابك: المجموعات والتلاميذ والإعدادات. وتفضل موجودة حتى لو مسحت بيانات المتصفح. النسخة الاحتياطية للاحتياط بس."
+      : "بياناتك على المتصفح ده بس، ولو مسحته هتضيع. انسخ نسخة احتياطية واحتفظ بيها في ملاحظاتك أو ابعتها لنفسك على واتساب.";
+  }
+  function withTimeout(p, ms) {
+    return new Promise(function (res) { var t = setTimeout(function () { res(null); }, ms); p.then(function (v) { clearTimeout(t); res(v); }, function () { clearTimeout(t); res(null); }); });
+  }
+  function connectDb() {
+    if (!window.claude || !window.claude.use) { setSync(false); return; }
+    withTimeout((async function () {
+      var db = await window.claude.use("db");
+      var user = await window.claude.use("user");
+      if (!db || !user) return null;
+      var id = await user.id();
+      if (!id) return null;
+      return db.collection("data/users/" + id);
+    })(), 10000).then(function (col) {
+      if (!col) { setSync(false); return; }
+      return withTimeout(Promise.resolve(col.get()), 12000).then(function (snap) {
+        if (!snap) { setSync(false); return; }          // could not read the account copy: never overwrite it blind
+        var remote = fromDocs(snap);
+        dbCol = col;
+        if (remote && remote.updated >= state.updated) {  // e.g. the site was cleared, or another phone saved later
+          state = remote; written = docsOf(state);
+          try { localStorage.setItem(KEY, JSON.stringify(state)); localStorage.setItem("es-theme", state.theme); } catch (e) {}
+          applyTheme(); render();
+          setSync(true);
+        } else {                                          // this phone is newer: push everything, drop what no longer exists
+          written = {};
+          snap.docs.forEach(function (d) { written[d.id] = "x"; });
+          setSync(true);
+          if (state.students.length || state.updated) flush();
+        }
+      });
+    }).catch(function () { setSync(false); });
+  }
+  function applyTheme() {
+    var dark = state.theme === "dark";
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    $("themeBtn").textContent = dark ? "الوضع النهاري" : "الوضع الليلي";
+    $("themeBtn").setAttribute("aria-pressed", dark ? "true" : "false");
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", dark ? "#1b2724" : "#2c8571");
+  }
+
+  /* ---------- logic ---------- */
+  function grp(id) { for (var i = 0; i < state.groups.length; i++) if (state.groups[i].id === id) return state.groups[i]; return null; }
+  function find(id) { for (var i = 0; i < state.students.length; i++) if (state.students[i].id === id) return state.students[i]; return null; }
+  function inGroup(gid) { return state.students.filter(function (s) { return s.gid === gid; }); }
+  function addLog(s, type, extra, dateIso) {
+    var e = { t: type, d: dateIso || new Date().toISOString() };
+    if (extra) for (var k in extra) e[k] = extra[k];
+    s.log.push(e);
+    s.log.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+  }
+  function attend(s, dateIso) { s.credits -= 1; addLog(s, "s", null, dateIso); }
+  function absent(s, dateIso) { s.credits -= 1; addLog(s, "a", { ded: true }, dateIso); }
+  function pay(s) { var n = grp(s.gid).per; s.credits += n; addLog(s, "p", { n: n, amt: s.price }); }
+  function undoLast(s) {
+    if (!s.log.length) return false;
+    var last = s.log.pop();
+    if (last.t === "s") s.credits += 1;
+    else if (last.t === "a") { if (last.ded) s.credits += 1; }
+    else s.credits -= (last.n || grp(s.gid).per);
+    return true;
+  }
+  function count(s, t) { return s.log.filter(function (e) { return e.t === t; }).length; }
+  function status(s) {
+    var c = s.credits;
+    if (c < 0) return { cls: "bad", text: "عليه " + (-c) + " حصة من غير دفع" };
+    if (c === 0) return { cls: "warn", text: "الشهر خلص · لازم يدفع" };
+    if (c <= 2) return { cls: "warn", text: c === 1 ? "باقي حصة واحدة" : "باقي حصتين" };
+    return { cls: "", text: "مدفوع" };
+  }
+  function monthDate(off) { var t = cairoToday().split("-"); return new Date(Date.UTC(+t[0], +t[1] - 1 + (off || 0), 15)); }
+  function monthRef(off) { return monthDate(off).toISOString().slice(0, 7); }
+  function inMonth(iso, key) { return cairoParts(new Date(iso)).slice(0, 7) === key; }
+  function monthMoney(list, off) {
+    var ref = monthRef(off), m = 0;
+    list.forEach(function (s) { s.log.forEach(function (e) { if (e.t === "p" && inMonth(e.d, ref)) m += +e.amt || 0; }); });
+    return m;
+  }
+  function monthSessions(list, off) {
+    var ref = monthRef(off), m = 0;
+    list.forEach(function (s) { s.log.forEach(function (e) { if (e.t === "s" && inMonth(e.d, ref)) m++; }); });
+    return m;
+  }
+  function monthName(off) {
+    try { return monthDate(off).toLocaleDateString("ar-EG-u-nu-latn", { timeZone: "UTC", month: "long", year: "numeric" }); } catch (e) { return ""; }
+  }
+  function summaryText(s) {
+    return "تلميذ: " + s.name + "\nحضر: " + count(s, "s") + " حصة\nغاب: " + count(s, "a") + "\nالحالة: " + status(s).text +
+      (s.credits <= 0 ? "\nمطلوب دفع الشهر الجديد: " + s.price + " " + state.cur : "");
+  }
+  function waNumber(p) {
+    var d = String(p || "").replace(/\D/g, "");
+    if (!d) return "";
+    if (d.indexOf("00") === 0) return d.slice(2);
+    if (d.charAt(0) === "0") return state.code + d.slice(1);
+    return d;
+  }
+  function waLink(s, kind) {
+    var num = waNumber(s.phone);
+    if (!num) return "";
+    var g = grp(s.gid), msg;
+    if (kind === "paid") msg = "السلام عليكم، تم استلام دفع شهر " + s.name + " في مادة " + g.subject + " (" + s.price + " " + state.cur + ") وهو " + g.per + " حصص. شكراً لحضرتك.";
+    else if (kind === "due") msg = "السلام عليكم، حصص " + g.subject + " المدفوعة لـ " + s.name + " خلصت. محتاجين دفع الشهر الجديد (" + s.price + " " + state.cur + "). شكراً لحضرتك.";
+    else if (kind === "absent") msg = "السلام عليكم، " + s.name + " غاب عن حصة " + g.subject + " النهارده.";
+    else msg = "السلام عليكم، " + s.name + " حضر " + count(s, "s") + " حصة في " + g.subject + "، وباقي له " + Math.max(s.credits, 0) + " حصة مدفوعة.";
+    return "https://wa.me/" + num + "?text=" + encodeURIComponent(msg);
+  }
+
+  /* ---------- navigation ---------- */
+  function setHash(h) { try { location.hash = h; } catch (e) {} }
+  function go(id) {
+    view = id; sel = null; notice = null; filter = "all"; q = ""; monthOff = 0; confirmDel = null; confirmGrpDel = false;
+    $("q").value = "";
+    $("addPanel").hidden = true;
+    setHash(id ? "g-" + id : "");
+    render(); window.scrollTo(0, 0);
+  }
+  function openStudent(id) {
+    var s = find(id); if (!s) return;
+    view = s.gid; sel = id; confirmDel = null;
+    setHash("s-" + id);
+    render(); window.scrollTo(0, 0);
+  }
+  function backToGroup() { sel = null; confirmDel = null; setHash(view ? "g-" + view : ""); render(); window.scrollTo(0, 0); }
+  function readHash() {
+    var h = ""; try { h = location.hash.replace("#", ""); } catch (e) {}
+    view = null; sel = null;
+    if (h.indexOf("s-") === 0) { var s = find(h.slice(2)); if (s) { view = s.gid; sel = s.id; } }
+    else if (h.indexOf("g-") === 0 && grp(h.slice(2))) view = h.slice(2);
+  }
+  window.addEventListener("hashchange", function () { readHash(); render(); });
+
+  /* ---------- render ---------- */
+  function setVal(id, v) { if (document.activeElement !== $(id)) $(id).value = v; }
+  function render() {
+    if (view && !grp(view)) { view = null; sel = null; }
+    if (sel && !find(sel)) sel = null;
+    $("home").hidden = !!view;
+    $("gview").hidden = !view || !!sel;
+    $("sview").hidden = !sel;
+    $("appTitle").textContent = view ? "حصص " + grp(view).subject : "English Classes · حصص الإنجليزي";
+    renderDock();
+    if (sel) renderStudent(); else if (view) renderGroup(); else renderHome();
+  }
+  function renderDock() {
+    $("dockIn").innerHTML = sel
+      ? '<button class="btn primary" data-dock="sback">→ رجوع للمجموعة</button>'
+      : view
+        ? '<button class="btn" data-dock="back">→ المجموعات</button><button class="btn primary" data-dock="addstudent">＋ تلميذ</button><button class="btn" data-dock="report">نسخ التقرير</button>'
+        : '<button class="btn primary" data-dock="newgrp">＋ مجموعة جديدة</button>';
+  }
+  function showPanel(panelId, focusId) {
+    var p = $(panelId); p.hidden = !p.hidden;
+    if (!p.hidden) { p.scrollIntoView({ block: "center" }); $(focusId).focus(); }
+  }
+
+  function found(g) {
+    if (!gq) return "";
+    var n = inGroup(g.id).filter(function (s) { return s.name.indexOf(gq) !== -1; }).map(function (s) { return s.name; });
+    return n.length ? '<p class="hint">فيها: ' + esc(n.slice(0, 3).join("، ")) + (n.length > 3 ? " وغيرهم" : "") + "</p>" : "";
+  }
+  function renderHome() {
+    var totalDue = state.students.filter(function (s) { return s.credits <= 0; }).length;
+    $("homeSub").textContent = state.groups.length + " مجموعات · " + state.students.length + " تلميذ" + (totalDue ? " · " + totalDue + " لازم يدفعوا" : "");
+    setVal("sCur", state.cur); setVal("sCode", state.code);
+    $("mLabel").textContent = monthName(monthOff);
+    $("mNext").disabled = monthOff >= 0;
+    var gs = state.groups.filter(function (g) {
+      if (!gq) return true;
+      return g.name.indexOf(gq) !== -1 || g.subject.indexOf(gq) !== -1 || inGroup(g.id).some(function (s) { return s.name.indexOf(gq) !== -1; });
+    });
+    if (!gs.length) { $("glist").innerHTML = '<li class="empty">مفيش مجموعة ولا تلميذ بالاسم ده.</li>'; return; }
+    $("glist").innerHTML = gs.map(function (g) {
+      var list = inGroup(g.id), due = list.filter(function (s) { return s.credits <= 0; }).length;
+      return '<li class="gcard' + (due ? " due" : "") + '"><div class="gtop"><h3>' + esc(g.name) + "</h3>" +
+        '<span class="pill" style="' + (due ? "background:var(--bad-bg);color:var(--bad)" : "") + '">' + (due ? due + " لازم يدفعوا" : "تمام") + "</span></div>" +
+        '<div class="chips num"><span class="chip">' + esc(g.subject) + '</span><span class="chip">سعر الشهر ' + esc(g.price) + " " + esc(state.cur) + '</span><span class="chip">' + esc(g.per) + " حصص في الشهر</span></div>" +
+        found(g) + '<div class="gstats num"><div><b>' + list.length + "</b><span>تلاميذ</span></div>" +
+        '<div class="' + (due ? "alert" : "") + '"><b>' + due + "</b><span>لازم يدفعوا</span></div>" +
+        "<div><b>" + monthMoney(list, monthOff) + "</b><span>اتحصّل</span></div>" +
+        "<div><b>" + monthSessions(list, monthOff) + "</b><span>حصص اتاخدت</span></div></div>" +
+        '<button class="btn primary big" data-open="' + esc(g.id) + '">فتح المجموعة</button></li>';
+    }).join("");
+  }
+
+  function renderGroup() {
+    var g = grp(view), sc = inGroup(g.id);
+    $("gTitle").textContent = g.name;
+    $("gSub").textContent = "مادة " + g.subject + " · سعر الشهر " + g.price + " " + state.cur + " · " + g.per + " حصص في الشهر ويتدفع مقدم";
+    $("aPaidN").textContent = g.per;
+    setVal("aPrice", g.price);
+    setVal("gsName", g.name); setVal("gsSub", g.subject); setVal("gsPrice", g.price); setVal("gsPer", g.per);
+    $("gsDel").disabled = false;
+    $("gsDel").textContent = confirmGrpDel ? "اضغط تاني للتأكيد" + (sc.length ? " (هيتمسح " + sc.length + " تلميذ معاها)" : "") : "مسح المجموعة" + (sc.length ? " بكل تلاميذها" : "");
+    var nh = noticeHtml();
+    $("notice").hidden = !nh; $("notice").innerHTML = nh;
+
+    var due = 0, soon = 0;
+    sc.forEach(function (s) { if (s.credits <= 0) due++; else if (s.credits <= 2) soon++; });
+    $("sCount").textContent = sc.length;
+    $("sPrice").textContent = g.price + " " + state.cur;
+    $("sPer").textContent = g.per;
+    $("tAll").textContent = sc.length; $("tDue").textContent = due; $("tSoon").textContent = soon;
+    document.querySelectorAll("#tabs .tab").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-f") === filter ? "true" : "false"); });
+    $("searchBox").hidden = sc.length < 4;
+
+    var list = sc.slice().sort(function (a, b) { return a.name.localeCompare(b.name, "ar"); });
+    if (filter === "due") list = list.filter(function (s) { return s.credits <= 0; });
+    else if (filter === "soon") list = list.filter(function (s) { return s.credits > 0 && s.credits <= 2; });
+    if (q) list = list.filter(function (s) { return s.name.indexOf(q) !== -1; });
+    if (!list.length) {
+      var msg = !sc.length ? "المجموعة دي لسه فاضية. اضغط «＋ تلميذ» وابدأ." : filter === "due" ? "محدش لازم يدفع دلوقتي." : filter === "soon" ? "محدش قرّب يخلص حصصه." : "مفيش اسم بالشكل ده.";
+      $("list").innerHTML = '<li class="empty">' + msg + "</li>";
+      return;
+    }
+    $("list").innerHTML = list.map(function (s) { return '<li>' + topCard(s, true) + "</li>"; }).join("");
+  }
+
+  function noticeHtml() {
+    var s = notice ? find(notice) : null;
+    if (!s) return "";
+    var link = waLink(s, "paid");
+    return "<div><b>اتسجل دفع شهر " + esc(s.name) + ".</b> باقي له " + esc(Math.max(s.credits, 0)) + " حصة.</div>" +
+      '<div class="row">' + (link
+        ? '<a class="btn primary" href="' + esc(link) + '" target="_blank" rel="noopener">ابعت التأكيد لولي الأمر على واتساب</a>'
+        : '<span class="hint">ضيف رقم ولي الأمر من صفحة التلميذ عشان تبعت له واتساب.</span>') +
+      '<button class="btn small" data-notice-close>إغلاق</button></div>';
+  }
+
+  /* the card used in the list and at the top of the student page */
+  function topCard(s, withOpen) {
+    var st = status(s), per = grp(s.gid).per, c = s.credits;
+    // the boxes are the sessions of the current paid month: every "حضر" or "غاب" fills the next box, in order
+    var filled = c <= 0 ? per : per - (((c - 1) % per) + 1);
+    var used = s.log.filter(function (e) { return e.t === "s" || (e.t === "a" && e.ded); });
+    used = used.slice(Math.max(0, used.length - filled));
+    var segs = "";
+    for (var i = 0; i < per; i++) {
+      var en = used[i], kind = en ? (en.t === "a" ? "a" : "s") : (i < filled ? "s" : "");
+      segs += '<span class="seg ' + kind + '">' + (i + 1) + "</span>";
+    }
+    var rest = c < 0 ? "عليه " + (-c) : "باقي " + c;
+    return '<div class="card ' + st.cls + '" data-id="' + esc(s.id) + '">' +
+      '<div class="head"><div><h3>' + esc(s.name) + "</h3>" + (s.phone ? '<div class="phone">' + esc(s.phone) + "</div>" : "") + '</div><span class="pill">' + esc(st.text) + "</span></div>" +
+      '<div><div class="segs" aria-label="' + filled + " من " + per + ' حصص">' + segs + '</div><div class="key"><span><i class="k s"></i>حضر</span><span><i class="k a"></i>غاب</span><span><i class="k"></i>لسه</span></div>' +
+      '<div class="legend num"><span><b>' + esc(rest) + "</b> حصة</span><span>حضر <b>" + count(s, "s") + "</b></span><span>غاب <b>" + count(s, "a") + "</b></span><span>دفع <b>" + count(s, "p") + "</b> شهر</span></div></div>" +
+      '<div class="actions"><button class="btn primary" data-act="attend">＋ حضر</button><button class="btn" data-act="absent">غاب</button>' +
+      '<button class="btn pay' + (c <= 0 ? " primary" : "") + '" data-act="pay">دفع شهر · ' + esc(s.price) + " " + esc(state.cur) + "</button></div>" +
+      (withOpen ? '<button class="btn soft" data-act="open">تفاصيل التلميذ ‹</button>' : "") + "</div>";
+  }
+
+  function waBlock(s) {
+    var due = s.credits <= 0, link = waLink(s, due ? "due" : "info"), abs = waLink(s, "absent");
+    if (!link) return '<p class="hint">ضيف رقم ولي الأمر من «بيانات التلميذ» تحت عشان تبعت له على واتساب.</p>';
+    return '<div class="row"><a class="btn' + (due ? " primary" : " soft") + '" href="' + esc(link) + '" target="_blank" rel="noopener">' +
+      (due ? "تذكير بالدفع" : "ملخص الحصص") + '</a><a class="btn soft" href="' + esc(abs) + '" target="_blank" rel="noopener">إبلاغ بالغياب</a></div>';
+  }
+  function groupOptions(sel2) {
+    return state.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === sel2 ? " selected" : "") + ">" + esc(g.name) + "</option>"; }).join("");
+  }
+
+  function renderStudent() {
+    var s = find(sel), body = $("sbody");
+    body.setAttribute("data-id", s.id);
+    var today = new Date(); today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+    var logHtml = s.log.slice(-20).reverse().map(function (e) {
+      var what = e.t === "p" ? '<span class="p">دفع شهر</span> · ' + esc(e.amt) + " " + esc(state.cur)
+        : e.t === "a" ? '<span class="a">غاب</span>' + (e.ded ? " · اتخصمت حصة" : "") : "حضر حصة";
+      return "<li><span>" + what + "</span><span>" + esc(fmtDate(e.d)) + "</span></li>";
+    }).join("") || "<li><span>لسه مفيش تسجيل</span></li>";
+    var nh = noticeHtml();
+    var last = s.log[s.log.length - 1];
+    var lastTxt = last ? "آخر تسجيل: " + (last.t === "p" ? "دفع شهر" : last.t === "a" ? "غاب" : "حضر") + " · " + fmtDate(last.d) : "لسه مفيش تسجيل";
+    var focus = document.activeElement && body.contains(document.activeElement);
+    if (focus) return; // do not rebuild while the teacher is typing in a field
+    body.innerHTML =
+      '<div class="undobar"><span class="hint">' + esc(lastTxt) + '</span><button class="btn" data-act="undo"' + (last ? "" : " disabled") + ">تراجع عن آخر تسجيل</button></div>" +
+      (nh ? '<div class="notice">' + nh + "</div>" : "") +
+      topCard(s, false) +
+      '<section class="panel"><h3>رسائل ولي الأمر</h3>' + waBlock(s) + "</section>" +
+      '<section class="panel"><h3>تسجيل بتاريخ تاني</h3><div class="row"><div class="field"><label>التاريخ (النهارده بتوقيت مصر)</label><input type="date" data-date data-auto="1" value="' + cairoToday() + '"></div>' +
+      '<button class="btn" data-act="attend-date">حضر</button><button class="btn" data-act="absent-date">غاب</button></div></section>' +
+      '<section class="panel"><h3>بيانات التلميذ</h3><div class="form">' +
+      '<div class="field full"><label>الاسم</label><input type="text" data-name value="' + esc(s.name) + '"></div>' +
+      '<div class="field full"><label>المجموعة</label><select data-group>' + groupOptions(s.gid) + "</select></div>" +
+      '<div class="field"><label>سعر الشهر</label><input type="number" min="0" inputmode="numeric" data-price value="' + esc(s.price) + '"></div>' +
+      '<div class="field"><label>رقم ولي الأمر</label><input type="tel" inputmode="tel" data-phone value="' + esc(s.phone) + '"></div>' +
+      '<p class="hint" style="grid-column:1/-1" data-savedmsg>بيتحفظ لوحده وانت بتكتب.</p></div></section>' +
+      '<section class="panel"><h3>آخر التسجيلات</h3><ul class="log num">' + logHtml + "</ul></section>" +
+      '<section class="panel"><h3>إجراءات</h3><div class="row"><button class="btn" data-act="copy">نسخ ملخص</button>' +
+      '<button class="btn danger" data-act="del">' + (confirmDel === s.id ? "اضغط تاني للتأكيد" : "مسح التلميذ") + "</button></div></section>";
+  }
+
+  /* ---------- events ---------- */
+  function onAct(ev) {
+    var closeBtn = ev.target.closest("[data-notice-close]");
+    if (closeBtn) { notice = null; render(); return; }
+    var btn = ev.target.closest("[data-act]");
+    if (!btn) return;
+    var host = btn.closest("[data-id]"), s = host && find(host.getAttribute("data-id"));
+    if (!s) return;
+    var act = btn.getAttribute("data-act"), root = sel ? $("sbody") : host;
+    if (act === "open") { openStudent(s.id); return; }
+    if (act !== "del") confirmDel = null;
+    if (act === "attend") { attend(s); toast("اتسجلت حصة لـ " + s.name); }
+    else if (act === "absent") { absent(s); toast("اتسجل غياب " + s.name + " واتحسب على الحصص"); }
+    else if (act === "pay") { pay(s); notice = s.id; toast("اتسجل دفع شهر لـ " + s.name); }
+    else if (act === "attend-date" || act === "absent-date") {
+      var dv = root.querySelector("[data-date]");
+      if (!dv || !dv.value) { toast("اختار التاريخ الأول"); return; }
+      var iso = new Date(dv.value + "T12:00:00+02:00").toISOString();
+      if (act === "attend-date") attend(s, iso); else absent(s, iso);
+      toast("اتسجل بتاريخ " + dv.value);
+    }
+    else if (act === "undo") { toast(undoLast(s) ? "اتلغى آخر تسجيل" : "مفيش حاجة تتلغى"); }
+    else if (act === "copy") { copyText(summaryText(s)); return; }
+    else if (act === "del") {
+      if (confirmDel === s.id) {
+        state.students = state.students.filter(function (x) { return x.id !== s.id; });
+        confirmDel = null; if (notice === s.id) notice = null; toast("اتمسح");
+        save(); backToGroup(); return;
+      }
+      confirmDel = s.id;
+    }
+    save();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    render();
+  }
+  $("list").addEventListener("click", onAct);
+  $("sbody").addEventListener("click", onAct);
+  $("notice").addEventListener("click", onAct);
+
+  $("glist").addEventListener("click", function (ev) { var b = ev.target.closest("[data-open]"); if (b) go(b.getAttribute("data-open")); });
+  $("gq").addEventListener("input", function () { gq = this.value.trim(); renderHome(); });
+  $("dock").addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-dock]");
+    if (!b) return;
+    var a = b.getAttribute("data-dock");
+    if (a === "newgrp") showPanel("newGrpPanel", "ngName");
+    else if (a === "addstudent") showPanel("addPanel", "aName");
+    else if (a === "report") copyReport();
+    else if (a === "back") go(null);
+    else if (a === "sback") backToGroup();
+  });
+  $("mPrev").addEventListener("click", function () { monthOff -= 1; render(); });
+  $("mNext").addEventListener("click", function () { if (monthOff < 0) { monthOff += 1; render(); } });
+  $("newGrpForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var name = $("ngName").value.trim(); if (!name) return;
+    var price = +$("ngPrice").value, per = Math.round(+$("ngPer").value);
+    var g = { id: uid(), name: name, subject: $("ngSub").value.trim() || "الإنجليزي", price: price >= 0 ? price : 200, per: per >= 1 && per <= 31 ? per : 8, absDed: false };
+    state.groups.push(g);
+    $("ngName").value = ""; $("newGrpPanel").hidden = true;
+    save(); toast("اتضافت المجموعة " + name); go(g.id);
+  });
+  $("sCur").addEventListener("input", function () { state.cur = this.value.trim() || "جنيه"; save(); render(); });
+  $("sCode").addEventListener("input", function () { state.code = this.value.replace(/\D/g, "") || "20"; save(); render(); });
+
+  $("bkCopy").addEventListener("click", function () { copyText(JSON.stringify(state), "اتنسخت النسخة الاحتياطية"); });
+  $("bkRestore").addEventListener("click", function () {
+    var d = null;
+    try { d = sanitize(JSON.parse($("bkText").value.trim())); } catch (e) {}
+    if (!d) { toast("النص ده مش نسخة احتياطية صحيحة"); confirmRestore = false; this.textContent = "استرجاع"; return; }
+    if (!confirmRestore) { confirmRestore = true; this.textContent = "اضغط تاني للتأكيد (هيستبدل اللي موجود)"; return; }
+    state = d; confirmRestore = false; this.textContent = "استرجاع"; $("bkText").value = "";
+    save(); go(null); toast("اترجّعت البيانات");
+  });
+
+  $("gsName").addEventListener("input", function () { var v = this.value.trim(); if (v) { grp(view).name = v; save(); render(); } });
+  $("gsSub").addEventListener("input", function () { var v = this.value.trim(); if (v) { grp(view).subject = v; save(); render(); } });
+  $("gsPrice").addEventListener("input", function () { var v = +this.value; if (this.value !== "" && v >= 0) { grp(view).price = v; save(); render(); } });
+  $("gsPer").addEventListener("input", function () { var v = Math.round(+this.value); if (v >= 1 && v <= 31) { grp(view).per = v; save(); render(); } });
+  $("gsDel").addEventListener("click", function () {
+    if (this.disabled) return;
+    if (!confirmGrpDel) { confirmGrpDel = true; render(); return; }
+    var id = view;
+    state.groups = state.groups.filter(function (g) { return g.id !== id; });
+    state.students = state.students.filter(function (s) { return s.gid !== id; });
+    confirmGrpDel = false;
+    save(); toast("اتمسحت المجموعة"); go(null);
+  });
+
+  $("tabs").addEventListener("click", function (ev) { var t = ev.target.closest(".tab"); if (t) { filter = t.getAttribute("data-f"); render(); } });
+  $("q").addEventListener("input", function () { q = this.value.trim(); render(); });
+  $("addForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var name = $("aName").value.trim();
+    if (!name) return;
+    var g = grp(view), price = +$("aPrice").value; if (!(price >= 0)) price = g.price;
+    var s = { id: uid(), gid: g.id, name: name, phone: $("aPhone").value.trim(), price: price, credits: 0, log: [] };
+    if ($("aPaid").checked) pay(s);
+    state.students.push(s);
+    $("aName").value = ""; $("aPhone").value = "";
+    $("addPanel").hidden = true;
+    save(); render(); toast("اتضاف " + name);
+  });
+  function copyReport() {
+    var g = grp(view), sc = inGroup(g.id);
+    if (!sc.length) { toast("مفيش تلاميذ لسه"); return; }
+    var lines = sc.slice().sort(function (a, b) { return a.name.localeCompare(b.name, "ar"); }).map(function (s) {
+      return "- " + s.name + ": حضر " + count(s, "s") + " حصة · غاب " + count(s, "a") + " · " + status(s).text;
+    });
+    copyText("تقرير حصص " + g.subject + " · " + g.name + " (" + new Date().toLocaleDateString("ar-EG-u-nu-latn") + ")\n" + lines.join("\n"), "اتنسخ التقرير");
+  }
+
+  loadLocal();
+  ensureGroups(state);
+  applyTheme();
+  readHash();
+  render();
+  setSync(false);
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  connectDb();
+
+  // keep "today" correct without a refresh: update the date label and untouched date fields at midnight, Egypt time
+  var lastDay = cairoToday();
+  function tick() {
+    $("todayLbl").textContent = todayText();
+    var d = cairoToday();
+    if (d !== lastDay) {
+      lastDay = d;
+      document.querySelectorAll("input[data-date][data-auto]").forEach(function (i) { i.value = d; });
+      render();
+    }
+  }
+  function autosaveStudent(t, isChange) {
+    if (!t.matches) return;
+    var s = find(sel); if (!s) return;
+    if (t.matches("[data-date]")) { t.removeAttribute("data-auto"); return; }
+    if (t.matches("[data-name]")) { var n = t.value.trim(); if (!n) return; s.name = n; }
+    else if (t.matches("[data-price]")) { var p = +t.value; if (t.value === "" || !(p >= 0)) return; s.price = p; }
+    else if (t.matches("[data-phone]")) s.phone = t.value.trim();
+    else if (t.matches("[data-group]")) {
+      if (!isChange) return;
+      s.gid = t.value; view = s.gid; save(); t.blur(); render(); toast("اتنقل لمجموعة " + grp(s.gid).name); return;
+    } else return;
+    save();
+    var m = $("sbody").querySelector("[data-savedmsg]"); if (m) m.textContent = "اتحفظ لوحده.";
+  }
+  $("sbody").addEventListener("input", function (ev) { autosaveStudent(ev.target, false); });
+  $("sbody").addEventListener("change", function (ev) { autosaveStudent(ev.target, true); });
+  $("themeBtn").addEventListener("click", function () {
+    state.theme = state.theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("es-theme", state.theme); } catch (e) {}
+    applyTheme(); save();
+  });
+  setInterval(tick, 30000);
+  document.addEventListener("visibilitychange", tick);
+  tick();
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }
+</script>
+</body>
+</html>
