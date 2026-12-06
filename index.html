@@ -168,6 +168,14 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
 .log li { display: flex; justify-content: space-between; gap: 8px; padding: 12px 0; border-bottom: 1px dashed var(--line); }
 .log .p { color: var(--good); font-weight: 700; }
 .log .a { color: var(--bad); font-weight: 700; }
+.names { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 4px; }
+.nm { padding: 6px 16px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-ink, var(--ink)); font-weight: 700; }
+.nm.a { background: var(--bad-bg); color: var(--bad); }
+.nm.u { background: var(--warn-bg); color: var(--warn); }
+.rstep { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.rstep input { width: 96px; text-align: center; }
+.rblock { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.rblock h4 { font-size: 1.05rem; margin-bottom: 6px; }
 .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 56px 16px; background: var(--surface); border: 1px dashed var(--line); border-radius: 18px; }
 .undobar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(20, 30, 45, .06), 0 12px 30px rgba(20, 30, 45, .08); }
 .monthnav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -281,6 +289,11 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
 
   <div class="notice" id="notice" hidden></div>
 
+  <details class="panel" id="rep">
+    <summary>كشف الغياب والدفع</summary>
+    <div id="repBody" style="margin-top:20px"></div>
+  </details>
+
   <section class="toolbar" aria-label="التلاميذ">
     <div class="tabs" id="tabs">
       <button class="tab" data-f="all" aria-pressed="true">الكل <span class="num" id="tAll">0</span></button>
@@ -288,7 +301,7 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
       <button class="tab" data-f="soon" aria-pressed="false">قرّب يخلص <span class="num" id="tSoon">0</span></button>
     </div>
     <div class="tools">
-      <div class="search" id="searchBox"><label for="q" class="sr">بحث</label><input type="search" id="q" placeholder="دوّر على اسم"></div>
+      <div class="search" id="searchBox"><label for="q" class="sr">بحث</label><input type="search" id="q" placeholder="دوّر على اسم التلميذ"></div>
     </div>
   </section>
 
@@ -298,7 +311,7 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
       <div class="field full"><label for="aName">الاسم</label><input type="text" id="aName" required></div>
       <div class="field"><label for="aPhone">رقم ولي الأمر (اختياري)</label><input type="tel" id="aPhone" inputmode="tel"></div>
       <div class="field"><label for="aPrice">سعر الشهر</label><input type="number" id="aPrice" min="0" inputmode="numeric"></div>
-      <label class="check"><input type="checkbox" id="aPaid" checked> دفع الشهر الأول (يبدأ بـ <span class="num" id="aPaidN">8</span> حصص)</label>
+      <label class="check"><input type="checkbox" id="aPaid"> دفع الشهر الأول (يبدأ بـ <span class="num" id="aPaidN">8</span> حصص)</label>
       <button class="btn primary" style="grid-column:1/-1" type="submit">إضافة</button>
     </form>
   </section>
@@ -495,9 +508,11 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
     return true;
   }
   function count(s, t) { return s.log.filter(function (e) { return e.t === t; }).length; }
+  function owedMonths(s) { return Math.max(1, Math.ceil(-s.credits / grp(s.gid).per)); }
+  function monthsWord(m) { return m === 1 ? "شهر" : m === 2 ? "شهرين" : m <= 10 ? m + " شهور" : m + " شهر"; }
   function status(s) {
     var c = s.credits;
-    if (c < 0) return { cls: "bad", text: "عليه " + (-c) + " حصة من غير دفع" };
+    if (c < 0) return { cls: "bad", text: "عليه " + monthsWord(owedMonths(s)) + " (" + (-c) + " حصة من غير دفع)" };
     if (c === 0) return { cls: "warn", text: "الشهر خلص · لازم يدفع" };
     if (c <= 2) return { cls: "warn", text: c === 1 ? "باقي حصة واحدة" : "باقي حصتين" };
     return { cls: "", text: "مدفوع" };
@@ -543,7 +558,7 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
   /* ---------- navigation ---------- */
   function setHash(h) { try { location.hash = h; } catch (e) {} }
   function go(id) {
-    view = id; sel = null; notice = null; filter = "all"; q = ""; monthOff = 0; confirmDel = null; confirmGrpDel = false;
+    view = id; sel = null; notice = null; filter = "all"; q = ""; monthOff = 0; confirmDel = null; confirmGrpDel = false; repN = null; repM = 0;
     $("q").value = "";
     $("addPanel").hidden = true;
     setHash(id ? "g-" + id : "");
@@ -636,7 +651,8 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
     $("sPer").textContent = g.per;
     $("tAll").textContent = sc.length; $("tDue").textContent = due; $("tSoon").textContent = soon;
     document.querySelectorAll("#tabs .tab").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-f") === filter ? "true" : "false"); });
-    $("searchBox").hidden = sc.length < 4;
+    $("searchBox").hidden = false;
+    renderReport(sc);
 
     var list = sc.slice().sort(function (a, b) { return a.name.localeCompare(b.name, "ar"); });
     if (filter === "due") list = list.filter(function (s) { return s.credits <= 0; });
@@ -648,6 +664,53 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
       return;
     }
     $("list").innerHTML = list.map(function (s) { return '<li>' + topCard(s, true) + "</li>"; }).join("");
+  }
+
+  /* ---------- report: who was absent in a session, who paid in a month ---------- */
+  var repN = null, repM = 0;
+  function nameCmp(a, b) { return a.localeCompare(b, "ar"); }
+  function sessionDays(sc) {
+    var m = {};
+    sc.forEach(function (s) { s.log.forEach(function (e) { if (e.t === "s" || e.t === "a") m[cairoParts(new Date(e.d))] = 1; }); });
+    return Object.keys(m).sort();
+  }
+  function chips(arr, cls) {
+    return arr.length ? '<div class="names">' + arr.map(function (n) { return '<span class="nm ' + cls + '">' + esc(n) + "</span>"; }).join("") + "</div>" : '<p class="hint">محدش.</p>';
+  }
+  function reportHtml(sc) {
+    var days = sessionDays(sc), h = '<div class="rblock" style="margin-top:0;padding-top:0;border:0"><h4>الغياب في حصة</h4>';
+    if (!days.length) h += '<p class="hint">لسه مفيش حصص اتسجلت.</p>';
+    else {
+      var n = repN && repN >= 1 && repN <= days.length ? repN : days.length, day = days[n - 1], ab = [], at = [];
+      sc.forEach(function (s) {
+        var a = false, t = false;
+        s.log.forEach(function (e) { if (cairoParts(new Date(e.d)) === day) { if (e.t === "a") a = true; else if (e.t === "s") t = true; } });
+        if (a) ab.push(s.name); else if (t) at.push(s.name);
+      });
+      ab.sort(nameCmp); at.sort(nameCmp);
+      h += '<div class="rstep"><button class="btn small" data-rs="-1"' + (n <= 1 ? " disabled" : "") + '>‹ الأقدم</button>' +
+        '<label class="sr" for="repN">رقم الحصة</label><input type="number" id="repN" class="num" min="1" max="' + days.length + '" value="' + n + '" inputmode="numeric">' +
+        '<button class="btn small" data-rs="1"' + (n >= days.length ? " disabled" : "") + '>الأحدث ›</button></div>' +
+        '<p class="hint">الحصة رقم <b class="num">' + n + "</b> من <b class=\"num\">" + days.length + "</b> · " + esc(fmtDate(day + "T12:00:00+02:00")) + (n === days.length ? " (آخر حصة)" : "") + "</p>" +
+        "<p><b>غابوا (" + ab.length + "):</b></p>" + chips(ab, "a") + "<p><b>حضروا (" + at.length + "):</b></p>" + chips(at, "");
+    }
+    h += "</div>";
+    var key = monthRef(repM), paid = [], unpaid = [], total = 0;
+    sc.forEach(function (s) {
+      var ps = s.log.filter(function (e) { return e.t === "p" && inMonth(e.d, key); });
+      if (ps.length) { ps.forEach(function (e) { total += +e.amt || 0; }); paid.push(s.name + (ps.length > 1 ? " ×" + ps.length : "")); }
+      else unpaid.push(s.name);
+    });
+    paid.sort(nameCmp); unpaid.sort(nameCmp);
+    h += '<div class="rblock"><h4>الدفع في الشهر</h4><div class="rstep"><button class="btn small" data-rm="-1">‹</button><b>' + esc(monthName(repM)) +
+      '</b><button class="btn small" data-rm="1"' + (repM >= 0 ? " disabled" : "") + ">›</button></div>" +
+      '<p class="hint num">اتحصّل ' + total + " " + esc(state.cur) + "</p>" +
+      "<p><b>دفعوا (" + paid.length + "):</b></p>" + chips(paid, "") + "<p><b>لسه ما دفعوش (" + unpaid.length + "):</b></p>" + chips(unpaid, "u") + "</div>";
+    return h;
+  }
+  function renderReport(sc) {
+    var el = $("repBody"); if (!el || (document.activeElement && el.contains(document.activeElement))) return;
+    el.innerHTML = reportHtml(sc);
   }
 
   function noticeHtml() {
@@ -665,7 +728,7 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
   function topCard(s, withOpen) {
     var st = status(s), per = grp(s.gid).per, c = s.credits;
     // the boxes are the sessions of the current paid month: every "حضر" or "غاب" fills the next box, in order
-    var filled = c <= 0 ? per : per - (((c - 1) % per) + 1);
+    var filled = c < 0 ? ((-c - 1) % per) + 1 : c === 0 ? per : per - (((c - 1) % per) + 1);
     var used = s.log.filter(function (e) { return e.t === "s" || (e.t === "a" && e.ded); });
     used = used.slice(Math.max(0, used.length - filled));
     var segs = "";
@@ -673,11 +736,11 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
       var en = used[i], kind = en ? (en.t === "a" ? "a" : "s") : (i < filled ? "s" : "");
       segs += '<span class="seg ' + kind + '">' + (i + 1) + "</span>";
     }
-    var rest = c < 0 ? "عليه " + (-c) : "باقي " + c;
+    var restHtml = c < 0 ? "<b>عليه " + esc(monthsWord(owedMonths(s))) + "</b>" : "<b>باقي " + c + "</b> حصة";
     return '<div class="card ' + st.cls + '" data-id="' + esc(s.id) + '">' +
       '<div class="head"><div><h3>' + esc(s.name) + "</h3>" + (s.phone ? '<div class="phone">' + esc(s.phone) + "</div>" : "") + '</div><span class="pill">' + esc(st.text) + "</span></div>" +
       '<div><div class="segs" aria-label="' + filled + " من " + per + ' حصص">' + segs + '</div><div class="key"><span><i class="k s"></i>حضر</span><span><i class="k a"></i>غاب</span><span><i class="k"></i>لسه</span></div>' +
-      '<div class="legend num"><span><b>' + esc(rest) + "</b> حصة</span><span>حضر <b>" + count(s, "s") + "</b></span><span>غاب <b>" + count(s, "a") + "</b></span><span>دفع <b>" + count(s, "p") + "</b> شهر</span></div></div>" +
+      '<div class="legend num"><span>' + restHtml + "</span><span>حضر <b>" + count(s, "s") + "</b></span><span>غاب <b>" + count(s, "a") + "</b></span><span>دفع <b>" + count(s, "p") + "</b> شهر</span></div></div>" +
       '<div class="actions"><button class="btn primary" data-act="attend">＋ حضر</button><button class="btn" data-act="absent">غاب</button>' +
       '<button class="btn pay' + (c <= 0 ? " primary" : "") + '" data-act="pay">دفع شهر · ' + esc(s.price) + " " + esc(state.cur) + "</button></div>" +
       (withOpen ? '<button class="btn soft" data-act="open">تفاصيل التلميذ ‹</button>' : "") + "</div>";
@@ -800,6 +863,15 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
     save(); go(null); toast("اترجّعت البيانات");
   });
 
+  $("repBody").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button"); if (!b || b.disabled) return;
+    if (b.hasAttribute("data-rs")) { var days = sessionDays(inGroup(view)), cur = repN && repN >= 1 && repN <= days.length ? repN : days.length; repN = Math.min(days.length, Math.max(1, cur + +b.getAttribute("data-rs"))); render(); }
+    else if (b.hasAttribute("data-rm")) { repM = Math.min(0, repM + +b.getAttribute("data-rm")); render(); }
+  });
+  $("repBody").addEventListener("change", function (ev) {
+    if (ev.target.id !== "repN") return;
+    var v = Math.round(+ev.target.value); repN = v >= 1 ? v : null; ev.target.blur(); render();
+  });
   $("gsName").addEventListener("input", function () { var v = this.value.trim(); if (v) { grp(view).name = v; save(); render(); } });
   $("gsSub").addEventListener("input", function () { var v = this.value.trim(); if (v) { grp(view).subject = v; save(); render(); } });
   $("gsPrice").addEventListener("input", function () { var v = +this.value; if (this.value !== "" && v >= 0) { grp(view).price = v; save(); render(); } });
