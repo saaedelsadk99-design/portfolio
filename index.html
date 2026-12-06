@@ -311,6 +311,7 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
       <button class="tab" data-f="all" aria-pressed="true">الكل <span class="num" id="tAll">0</span></button>
       <button class="tab" data-f="due" aria-pressed="false">لازم يدفعوا <span class="num" id="tDue">0</span></button>
       <button class="tab" data-f="soon" aria-pressed="false">قرّب يخلص <span class="num" id="tSoon">0</span></button>
+      <button class="tab" data-f="paid" aria-pressed="false">دفعوا الشهر ده <span class="num" id="tPaid">0</span></button>
       <button class="tab" data-f="abs" aria-pressed="false">غابوا آخر حصة <span class="num" id="tAbs">0</span></button>
     </div>
     <div class="tools">
@@ -665,7 +666,10 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
     $("sPer").textContent = g.per;
     var lastDays = sessionDays(sc), lastDay = lastDays[lastDays.length - 1];
     function absLast(s) { return !!lastDay && s.log.some(function (e) { return e.t === "a" && cairoParts(new Date(e.d)) === lastDay; }); }
+    var thisMonth = monthRef(0);
+    function paidNow(s) { return s.log.some(function (e) { return e.t === "p" && inMonth(e.d, thisMonth); }); }
     $("tAbs").textContent = sc.filter(absLast).length;
+    $("tPaid").textContent = sc.filter(paidNow).length;
     $("tAll").textContent = sc.length; $("tDue").textContent = due; $("tSoon").textContent = soon;
     document.querySelectorAll("#tabs .tab").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-f") === filter ? "true" : "false"); });
     $("searchBox").hidden = false;
@@ -675,9 +679,10 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
     if (filter === "due") list = list.filter(function (s) { return s.credits <= 0; });
     else if (filter === "soon") list = list.filter(function (s) { return s.credits > 0 && s.credits <= 2; });
     else if (filter === "abs") list = list.filter(absLast);
+    else if (filter === "paid") list = list.filter(paidNow);
     if (q) list = list.filter(function (s) { return s.name.indexOf(q) !== -1; });
     if (!list.length) {
-      var msg = !sc.length ? "المجموعة دي لسه فاضية. اضغط «＋ تلميذ» وابدأ." : filter === "due" ? "محدش لازم يدفع دلوقتي." : filter === "soon" ? "محدش قرّب يخلص حصصه." : filter === "abs" ? "محدش غاب في آخر حصة." : "مفيش اسم بالشكل ده.";
+      var msg = !sc.length ? "المجموعة دي لسه فاضية. اضغط «＋ تلميذ» وابدأ." : filter === "due" ? "محدش لازم يدفع دلوقتي." : filter === "soon" ? "محدش قرّب يخلص حصصه." : filter === "abs" ? "محدش غاب في آخر حصة." : filter === "paid" ? "محدش دفع الشهر ده لسه." : "مفيش اسم بالشكل ده.";
       $("list").innerHTML = '<li class="empty">' + msg + "</li>";
       return;
     }
