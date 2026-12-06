@@ -161,6 +161,18 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
 .key .k.a { background: var(--bad-bg); border-color: var(--bad); }
 .legend { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: .95rem; color: var(--muted); }
 .legend b { color: var(--ink); }
+.list.compact { gap: 10px; }
+.srow { background: var(--surface); border: 1px solid var(--line); border-inline-start: 6px solid var(--good); border-radius: 14px; padding: 12px 14px; display: grid; gap: 10px; min-width: 0; }
+.srow.warn { border-inline-start-color: var(--warn); }
+.srow.bad { border-inline-start-color: var(--bad); }
+.srow .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.srow .nmb { all: unset; cursor: pointer; font-weight: 800; font-size: 1.1rem; overflow-wrap: anywhere; flex: 1 1 auto; min-width: 0; padding: 4px 0; }
+.srow .nmb:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.srow .pill { font-size: .8rem; padding: 1px 10px; }
+.srow .segs { gap: 4px; }
+.srow .seg { height: 24px; border-radius: 6px; font-size: .72rem; border-width: 1px; }
+.srow .acts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.srow .acts .btn { min-height: 44px; padding: 4px 8px; font-size: .95rem; }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .actions .btn { min-height: 60px; font-size: 1.05rem; }
 .actions .pay { grid-column: 1 / -1; }
@@ -302,6 +314,7 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
     </div>
     <div class="tools">
       <div class="search" id="searchBox"><label for="q" class="sr">بحث</label><input type="search" id="q" placeholder="دوّر على اسم التلميذ"></div>
+      <button class="btn small" id="viewBtn" type="button" aria-pressed="true">عرض مفصّل</button>
     </div>
   </section>
 
@@ -663,7 +676,10 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
       $("list").innerHTML = '<li class="empty">' + msg + "</li>";
       return;
     }
-    $("list").innerHTML = list.map(function (s) { return '<li>' + topCard(s, true) + "</li>"; }).join("");
+    $("list").className = "list" + (compactView ? " compact" : "");
+    $("viewBtn").textContent = compactView ? "عرض مفصّل" : "عرض مضغوط";
+    $("viewBtn").setAttribute("aria-pressed", compactView ? "true" : "false");
+    $("list").innerHTML = list.map(function (s) { return "<li>" + (compactView ? rowCard(s) : topCard(s, true)) + "</li>"; }).join("");
   }
 
   /* ---------- report: who was absent in a session, who paid in a month ---------- */
@@ -722,6 +738,30 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
         ? '<a class="btn primary" href="' + esc(link) + '" target="_blank" rel="noopener">ابعت التأكيد لولي الأمر على واتساب</a>'
         : '<span class="hint">ضيف رقم ولي الأمر من صفحة التلميذ عشان تبعت له واتساب.</span>') +
       '<button class="btn small" data-notice-close>إغلاق</button></div>';
+  }
+
+  var compactView = true;
+  try { compactView = localStorage.getItem("es-compact") !== "0"; } catch (e) {}
+  function shortStatus(s) {
+    var c = s.credits;
+    return c < 0 ? "عليه " + monthsWord(owedMonths(s)) : c === 0 ? "لازم يدفع" : "باقي " + c;
+  }
+  /* one slim row per student, for groups with many students */
+  function rowCard(s) {
+    var st = status(s), per = grp(s.gid).per, c = s.credits;
+    var filled = c < 0 ? ((-c - 1) % per) + 1 : c === 0 ? per : per - (((c - 1) % per) + 1);
+    var used = s.log.filter(function (e) { return e.t === "s" || (e.t === "a" && e.ded); });
+    used = used.slice(Math.max(0, used.length - filled));
+    var segs = "";
+    for (var i = 0; i < per; i++) {
+      var en = used[i], kind = en ? (en.t === "a" ? "a" : "s") : (i < filled ? "s" : "");
+      segs += '<span class="seg ' + kind + '">' + (i + 1) + "</span>";
+    }
+    return '<div class="srow ' + st.cls + '" data-id="' + esc(s.id) + '">' +
+      '<div class="top"><button class="nmb" data-act="open">' + esc(s.name) + '</button><span class="pill">' + esc(shortStatus(s)) + "</span></div>" +
+      '<div class="segs">' + segs + "</div>" +
+      '<div class="acts"><button class="btn primary" data-act="attend">حضر</button><button class="btn" data-act="absent">غاب</button>' +
+      '<button class="btn' + (c <= 0 ? " primary" : "") + '" data-act="pay">دفع شهر</button></div></div>';
   }
 
   /* the card used in the list and at the top of the student page */
@@ -824,6 +864,7 @@ summary { cursor: pointer; font-weight: 700; color: var(--accent); }
     render();
   }
   $("list").addEventListener("click", onAct);
+  $("viewBtn").addEventListener("click", function () { compactView = !compactView; try { localStorage.setItem("es-compact", compactView ? "1" : "0"); } catch (e) {} render(); });
   $("sbody").addEventListener("click", onAct);
   $("notice").addEventListener("click", onAct);
 
